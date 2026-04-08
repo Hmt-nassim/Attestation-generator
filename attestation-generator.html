@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Générateur d'Attestation GIEPS</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        window.addEventListener('load', function() {
+            if (typeof window.jsPDF !== 'undefined') return;
+            const script = document.createElement('script');
+            script.src = 'https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js';
+            document.head.appendChild(script);
+        });
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #e9eef5;
+            color: #111;
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1.4;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: #fff;
+            border: 1px solid #b8c1cc;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 16px;
+            border-bottom: 1px solid #b8c1cc;
+            background: #2f6fdd;
+            color: #fff;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .header p {
+            margin-top: 4px;
+            color: #eaf1ff;
+            font-size: 14px;
+        }
+
+        .form-container {
+            padding: 16px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        @media (max-width: 768px) {
+            .form-row {
+                flex-direction: column;
+            }
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        label {
+            display: block;
+            font-weight: bold;
+            margin-bottom: 6px;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #999;
+            border-radius: 4px;
+            font-size: 14px;
+            background: #fff;
+            color: #111;
+        }
+
+        input::placeholder {
+            color: #666;
+        }
+
+        input:focus {
+            border-color: #2f6fdd;
+            outline: none;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin: 20px 0 10px 0;
+            color: #1d3d7a;
+        }
+
+        .generate-btn,
+        .example-btn {
+            appearance: none;
+            border: 1px solid #1e56b3;
+            background: #2f6fdd;
+            color: #fff;
+            padding: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .generate-btn {
+            width: 100%;
+            margin-top: 18px;
+        }
+
+        .example-btn {
+            background: #f3f3f3;
+            border: 1px solid #999;
+            color: #111;
+            padding: 8px 10px;
+        }
+
+        .generate-btn:hover {
+            background: #1e56b3;
+            border-color: #1e56b3;
+            color: #fff;
+        }
+
+        .example-btn:hover {
+            background: #e7e7e7;
+            border-color: #999;
+            color: #111;
+        }
+
+        .generate-btn:active,
+        .example-btn:active {
+            transform: translateY(1px);
+        }
+
+        .generate-btn:disabled,
+        .example-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .form-group button {
+            margin-top: 8px;
+        }
+
+        .success-message {
+            border: 1px solid #999;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 14px;
+            text-align: left;
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-radius: 50%;
+            border-top-color: #ffffff;
+            animation: spin 0.9s linear infinite;
+            margin-right: 10px;
+            vertical-align: -2px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Générateur d'Attestation</h1>
+            <p>GIEPS - Restitution de Matériel (PDF)</p>
+        </div>
+        
+        <div class="form-container">
+            <form id="attestationForm">
+                <div class="section-title">Informations Employé</div>
+                
+                <div class="form-group">
+                    <label for="nomEmploye">Nom et prénom de l'employé *</label>
+                    <input type="text" id="nomEmploye" required>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="adresseEmploye">Adresse de l'employé *</label>
+                        <input type="text" id="adresseEmploye" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="codePostalVille">Code postal et ville *</label>
+                        <input type="text" id="codePostalVille" required>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="dateAttestation">Date de l'attestation</label>
+                    <input type="text" id="dateAttestation" placeholder="26/05/2025, à Biot">
+                    <button type="button" class="example-btn" onclick="setCurrentDate()">Date du jour</button>
+                </div>
+                
+                <div class="section-title">Matériel Informatique</div>
+                
+                <div class="form-group">
+                    <label for="ordinateur">Ordinateur portable *</label>
+                    <input type="text" id="ordinateur" placeholder="ex: P00XX/Dell/5440" required>
+                </div>
+                
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="telephone">Téléphone mobile</label>
+                        <input type="text" id="telephone" placeholder="X (défaut)">
+                    </div>
+                    <div class="form-group">
+                        <label for="accessoires">Accessoires</label>
+                        <input type="text" id="accessoires" placeholder="ex: clavier, souris, chargeur (défaut)">
+                    </div>
+                </div>
+                
+                <button type="submit" class="generate-btn" id="generateBtn">
+                    Générer le PDF
+                </button>
+            </form>
+            
+            <div id="successMessage" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        function setCurrentDate() {
+            const today = new Date();
+            const dateStr = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}/${today.getFullYear()}, à Biot`;
+            document.getElementById('dateAttestation').value = dateStr;
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setCurrentDate();
+        });
+
+        document.getElementById('attestationForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const btn = document.getElementById('generateBtn');
+            const originalText = btn.innerHTML;
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span>Génération en cours...';
+            
+            try {
+                const formData = {
+                    nomEmploye: document.getElementById('nomEmploye').value.trim(),
+                    adresseEmploye: document.getElementById('adresseEmploye').value.trim(),
+                    codePostalVille: document.getElementById('codePostalVille').value.trim(),
+                    dateAttestation: document.getElementById('dateAttestation').value.trim(),
+                    ordinateur: document.getElementById('ordinateur').value.trim(),
+                    telephone: document.getElementById('telephone').value.trim() || 'X',
+                    accessoires: document.getElementById('accessoires').value.trim() ||'casque ,clavier ,souris'
+                };
+
+                if (!formData.nomEmploye || !formData.adresseEmploye || !formData.codePostalVille || !formData.ordinateur) {
+                    throw new Error('Veuillez remplir tous les champs obligatoires (*)');
+                }
+
+                await generatePDF(formData);
+                
+                showSuccessMessage('Attestation PDF générée.');
+                
+            } catch (error) {
+                showSuccessMessage('Erreur : ' + error.message, true);
+            } finally {
+                setTimeout(() => {
+                    btn.disabled = false;
+                    btn.innerHTML = originalText;
+                }, 1000);
+            }
+        });
+
+        async function generatePDF(data) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            
+            let jsPDF;
+            if (window.jsPDF) {
+                jsPDF = window.jsPDF.jsPDF || window.jsPDF;
+            } else if (window.jspdf) {
+                jsPDF = window.jspdf.jsPDF;
+            } else {
+                throw new Error('La bibliothèque jsPDF n\'est pas disponible. Veuillez rafraîchir la page et réessayer.');
+            }
+
+            const doc = new jsPDF('p', 'mm', 'a4');
+
+            const pageWidth = 210;
+            const margin = 15;
+            const contentWidth = pageWidth - (2 * margin);
+            let currentY = margin;
+
+            function addWrappedText(text, x, y, fontSize = 11, maxWidth = contentWidth, lineHeight = 5) {
+                doc.setFontSize(fontSize);
+                const lines = doc.splitTextToSize(text, maxWidth);
+                doc.text(lines, x, y);
+                return y + (lines.length * lineHeight);
+            }
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(11);
+            
+            doc.text(data.nomEmploye, margin, currentY);
+            currentY += 5;
+            doc.setFont('helvetica', 'normal');
+            doc.text(data.adresseEmploye, margin, currentY);
+            currentY += 5;
+            doc.text(data.codePostalVille, margin, currentY);
+
+            const rightX = pageWidth - margin;
+            let rightY = margin;
+            doc.setFont('helvetica', 'normal');
+            
+            const giepsLines = [
+                'GIEPS de Prévoyance Sociale',
+                'Les Templiers',
+                '950 Route des Colles',
+                '06410 BIOT'
+            ];
+            
+            let maxWidth = 0;
+            giepsLines.forEach(line => {
+                const width = doc.getTextWidth(line);
+                if (width > maxWidth) maxWidth = width;
+            });
+            
+            const alignedX = rightX - maxWidth;
+            
+            giepsLines.forEach(line => {
+                doc.text(line, alignedX, rightY);
+                rightY += 5;
+            });
+            
+            rightY += 3;
+            doc.text(data.dateAttestation, alignedX, rightY);
+
+            currentY = Math.max(currentY, rightY) + 15;
+
+            // Titre principal
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(16);
+            const title = 'Attestation de restitution du matériel informatique';
+            const titleX = pageWidth / 2;
+            doc.text(title, titleX, currentY, { align: 'center' });
+            
+            // Soulignement du titre
+            const titleWidth = doc.getTextWidth(title);
+            const titleStartX = titleX - (titleWidth / 2);
+            doc.line(titleStartX, currentY + 1, titleStartX + titleWidth, currentY + 1);
+
+            currentY += 15;
+
+            // Corps du texte principal
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            
+            const mainText = `Je soussigné(e), [${data.nomEmploye}], employé(e) du GIEPS, atteste par la présente que j'ai restitué tout le matériel informatique et les accessoires qui m'ont été fournis par l'entreprise pendant la durée de mon emploi. La liste complète du matériel est la suivante :`;
+            
+            currentY = addWrappedText(mainText, margin, currentY);
+            currentY += 8;
+
+            // Liste à puces du matériel
+            doc.setFontSize(11);
+            const bulletPoint = '•';
+            const bulletIndent = 8;
+            
+            // Ordinateur
+            doc.text(bulletPoint, margin + 5, currentY);
+            currentY = addWrappedText(`Ordinateur portable : ${data.ordinateur}`, margin + bulletIndent, currentY, 11, contentWidth - bulletIndent, 5);
+            currentY += 2;
+
+            // Téléphone
+            doc.text(bulletPoint, margin + 5, currentY);
+            currentY = addWrappedText(`Téléphone mobile : ${data.telephone}`, margin + bulletIndent, currentY, 11, contentWidth - bulletIndent, 5);
+            currentY += 2;
+
+            // Accessoires
+            doc.text(bulletPoint, margin + 5, currentY);
+            currentY = addWrappedText(`Accessoires : ${data.accessoires}`, margin + bulletIndent, currentY, 11, contentWidth - bulletIndent, 5);
+            currentY += 10;
+
+            // Paragraphes suivants
+            const paragraphs = [
+                "Je confirme que j'ai remis tous les éléments mentionnés ci-dessus et que je n'ai aucune réclamation ou possession ultérieure de matériel appartenant au GIEPS.",
+                
+                "Je déclare avoir déplacé tous les fichiers et/ou mails professionnels relatifs à des affaires en cours au sein des fichiers de service.",
+                
+                "Je comprends que la sauvegarde et la protection de fichiers personnels m'appartenant sont de ma responsabilité. Par conséquent, je décharge par la présente le GIEPS, son dirigeant, ses employés et ses représentants de toute responsabilité en cas de perte, de corruption, de dommages ou de toute autre altération des données qui étaient précédemment stockées sur le matériel informatique restitué. Je reconnais que j'ai eu la possibilité de sauvegarder tous les éléments personnels avant la restitution du matériel.",
+                
+                "En signant cette attestation, je déclare avoir restitué tout le matériel informatique et les accessoires susmentionnés, et j'accepte la décharge de responsabilité pour les données supprimées."
+            ];
+
+            paragraphs.forEach(paragraph => {
+                currentY = addWrappedText(paragraph, margin, currentY, 11);
+                currentY += 6;
+            });
+
+            // Section signature
+            currentY += 10;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.text('Signature du collaborateur :', margin, currentY);
+
+            // Nom de fichier
+            const nomSafe = data.nomEmploye.replace(/[^a-zA-Z0-9]/g, '_');
+            const dateSafe = data.dateAttestation.replace(/[^0-9]/g, '_');
+            const nomFichier = `attestation_${nomSafe}_${dateSafe}.pdf`;
+
+            // Téléchargement du PDF
+            doc.save(nomFichier);
+        }
+
+        function showSuccessMessage(message, isError = false) {
+            const successDiv = document.getElementById('successMessage');
+            successDiv.textContent = message;
+            successDiv.className = 'success-message';
+            successDiv.style.display = 'block';
+            successDiv.style.background = isError ? '#d03030' : '#2a8f2a';
+            
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 4000);
+        }
+    </script>
+</body>
+</html>
